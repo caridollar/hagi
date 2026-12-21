@@ -1,7 +1,6 @@
 package com.contoh.aplikasiku;
 
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -11,161 +10,209 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
+
+import java.lang.reflect.Field;
 
 public class MainActivity extends AppCompatActivity {
 
-    private MediaPlayer mediaPlayer;
+    private MediaPlayer bgmPlayer;
+    private MediaPlayer sfxPlayer;
     private TextView tvStatus;
-
-    // Daftar resource audio di folder res/raw/ (audio1.mp3 s.d. audio6.mp3)
-    private final int[] audioResIds = {
-        R.raw.audio1,
-        R.raw.audio2,
-        R.raw.audio3,
-        R.raw.audio4,
-        R.raw.audio5,
-        R.raw.audio6
-    };
-
-    // Label aksi game penjual ayam penyet untuk tiap audio
-    private final String[] audioLabels = {
-        "Audio 1: Sambut Pembeli",
-        "Audio 2: Ulek Sambal Pedas",
-        "Audio 3: Goreng Ayam Penyet",
-        "Audio 4: Penyet Ayam & Lalapan",
-        "Audio 5: Pesanan Siap Disajikan",
-        "Audio 6: Terima Kasih & Bayar"
-    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         ScrollView scrollView = new ScrollView(this);
-        scrollView.setBackgroundColor(Color.parseColor("#FFF8E7"));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(36, 36, 36, 36);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        scrollView.addView(root);
 
-        LinearLayout rootLayout = new LinearLayout(this);
-        rootLayout.setOrientation(LinearLayout.VERTICAL);
-        rootLayout.setPadding(40, 50, 40, 50);
-        rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
-        scrollView.addView(rootLayout);
-
-        TextView tvTitle = new TextView(this);
-        tvTitle.setText("GAME PENJUAL AYAM PENYET");
-        tvTitle.setTextSize(22f);
-        tvTitle.setTextColor(Color.parseColor("#7A1C1C"));
-        tvTitle.setGravity(Gravity.CENTER);
-        tvTitle.setPadding(0, 0, 0, 16);
-        rootLayout.addView(tvTitle);
+        TextView title = new TextView(this);
+        title.setText("Audio Game Penjual Ayam Penyet");
+        title.setTextSize(20f);
+        title.setTextColor(Color.BLACK);
+        title.setPadding(0, 0, 0, 16);
+        root.addView(title);
 
         tvStatus = new TextView(this);
-        tvStatus.setText("Status: Siap memutar audio (1 - 6)");
+        tvStatus.setText("Status: Siap");
         tvStatus.setTextSize(15f);
-        tvStatus.setTextColor(Color.parseColor("#4A3525"));
-        tvStatus.setGravity(Gravity.CENTER);
-        tvStatus.setPadding(16, 12, 16, 28);
-        rootLayout.addView(tvStatus);
+        tvStatus.setTextColor(Color.DKGRAY);
+        tvStatus.setPadding(0, 0, 0, 24);
+        root.addView(tvStatus);
 
-        // Buat tombol untuk memanggil audio1 sampai audio6
-        for (int i = 0; i < audioResIds.length; i++) {
-            final int index = i;
-            Button btnAudio = new Button(this);
-            btnAudio.setText(audioLabels[i]);
-            btnAudio.setTextColor(Color.WHITE);
-            btnAudio.setTextSize(15f);
-            btnAudio.setAllCaps(false);
+        // audio 1: musik latar (loop)
+        root.addView(createButton("audio 1 - Musik Latar (Play)", v -> playAudio1Music()));
+        root.addView(createButton("audio 1 - Stop Musik Latar", v -> stopMusic()));
 
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.parseColor("#C62828"));
-            bg.setCornerRadius(24f);
-            btnAudio.setBackground(bg);
+        // audio 2: memasak
+        root.addView(createButton("audio 2 - Memasak", v -> playAudio2Memasak()));
 
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            params.setMargins(0, 0, 0, 20);
-            btnAudio.setLayoutParams(params);
-            btnAudio.setPadding(24, 32, 24, 32);
+        // audio 3: nyalakan kompor
+        root.addView(createButton("audio 3 - Nyalakan Kompor", v -> playAudio3NyalakanKompor()));
 
-            btnAudio.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    playAudio(index);
-                }
-            });
+        // audio 4: matikan kompor
+        root.addView(createButton("audio 4 - Matikan Kompor", v -> playAudio4MatikanKompor()));
 
-            rootLayout.addView(btnAudio);
-        }
+        // audio 5: menerima koin
+        root.addView(createButton("audio 5 - Menerima Koin", v -> playAudio5TerimaKoin()));
 
-        // Tombol hentikan audio
-        Button btnStop = new Button(this);
-        btnStop.setText("Stop Audio");
-        btnStop.setTextColor(Color.WHITE);
-        btnStop.setAllCaps(false);
-
-        GradientDrawable stopBg = new GradientDrawable();
-        stopBg.setColor(Color.parseColor("#424242"));
-        stopBg.setCornerRadius(24f);
-        btnStop.setBackground(stopBg);
-        btnStop.setPadding(24, 24, 24, 24);
-        btnStop.setOnClickListener(new View.OnClickListener() {
-             @Override
-            public void onClick(View v) {
-                stopAudio();
-                tvStatus.setText("Status: Audio dihentikan");
-            }
-        });
-        rootLayout.addView(btnStop);
+        // audio 6: berikan makanan
+        root.addView(createButton("audio 6 - Berikan Makanan", v -> playAudio6BerikanMakanan()));
 
         setContentView(scrollView);
     }
 
-    // Method publik agar bisa dipanggil langsung dari bagian lain di class ini
-    public void playAudio(int index) {
-        if (index < 0 || index >= audioResIds.length) {
-            return;
-        }
-        stopAudio();
-
-        int resId = audioResIds[index];
-        mediaPlayer = MediaPlayer.create(this, resId);
-
-        if (mediaPlayer == null) {
-            String msg = "File res/raw/audio" + (index + 1) + " belum ditemukan";
-            tvStatus.setText("Status: " + msg);
-            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        tvStatus.setText("Memutar: " + audioLabels[index]);
-        mediaPlayer.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
-            @Override
-            public void onCompletion(MediaPlayer mp) {
-                tvStatus.setText("Status: Selesai diputar");
-                stopAudio();
-            }
-        });
-        mediaPlayer.start();
+    private Button createButton(String label, View.OnClickListener listener) {
+        Button btn = new Button(this);
+        btn.setText(label);
+        btn.setAllCaps(false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        params.setMargins(0, 0, 0, 16);
+        btn.setLayoutParams(params);
+        btn.setOnClickListener(listener);
+        return btn;
     }
 
-    public void stopAudio() {
-        if (mediaPlayer != null) {
+    // Pemanggilan audio sesuai urutan
+    public void playAudio1Music() {
+        stopMusic();
+        int resId = getRawResId("audio_1");
+        if (resId == 0) {
+            notifyMissing("audio_1");
+            return;
+        }
+        bgmPlayer = MediaPlayer.create(this, resId);
+        if (bgmPlayer != null) {
+            bgmPlayer.setLooping(true);
+            bgmPlayer.start();
+            updateStatus("Memutar audio 1: Musik latar");
+        } else {
+            notifyMissing("audio_1");
+        }
+    }
+
+    public void stopMusic() {
+        if (bgmPlayer != null) {
             try {
-                if (mediaPlayer.isPlaying()) {
-                    mediaPlayer.stop();
+                if (bgmPlayer.isPlaying()) {
+                    bgmPlayer.stop();
                 }
-            } catch (IllegalStateException ignored) {
+            } catch (Exception ignored) {
             }
-            mediaPlayer.release();
-            mediaPlayer = null;
+            bgmPlayer.release();
+            bgmPlayer = null;
+            updateStatus("Musik latar dihentikan");
+        }
+    }
+
+    public void playAudio2Memasak() {
+        playSfx("audio_2", "audio 2: Memasak");
+    }
+
+    public void playAudio3NyalakanKompor() {
+        playSfx("audio_3", "audio 3: Nyalakan kompor");
+    }
+
+    public void  playAudio4MatikanKompor() {
+        playSfx("audio_4", "audio 4: Matikan kompor");
+    }
+
+    public void playAudio5TerimaKoin() {
+        playSfx("audio_5", "audio 5: Menerima koin");
+    }
+
+    public void playAudio6BerikanMakanan() {
+        playSfx("audio_6", "audio 6: Berikan makanan");
+    }
+
+    private void playSfx(String rawName, String label) {
+        releaseSfx();
+        int resId = getRawResId(rawName);
+        if (resId == 0) {
+            notifyMissing(rawName);
+            return;
+        }
+        sfxPlayer = MediaPlayer.create(this, resId);
+        if (sfxPlayer != null) {
+            sfxPlayer.setOnCompletionListener(mp -> releaseSfx());
+            sfxPlayer.start();
+            updateStatus("Memutar " + label);
+        } else {
+            notifyMissing(rawName);
+        }
+    }
+
+    private int getRawResId(String name) {
+        try {
+            Field field = R.raw.class.getField(name);
+            return field.getInt(null);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void releaseSfx() {
+        if (sfxPlayer != null) {
+            try {
+                if (sfxPlayer.isPlaying()) {
+                    sfxPlayer.stop();
+                }
+            } catch (Exception ignored) {
+            }
+            sfxPlayer.release();
+            sfxPlayer = null;
+        }
+    }
+
+    private void updateStatus(String text) {
+        if (tvStatus != null) {
+            tvStatus.setText("Status: " + text);
+        }
+    }
+
+    private void notifyMissing(String rawName) {
+        String msg = "File res/raw/" + rawName + " belum ada";
+        updateStatus(msg);
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (bgmPlayer != null) {
+            try {
+                if (bgmPlayer.isPlaying()) {
+                    bgmPlayer.pause();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (bgmPlayer != null) {
+            try {
+                bgmPlayer.start();
+            } catch (Exception ignored) {
+            }
         }
     }
 
     @Override
     protected void onDestroy() {
-        stopAudio();
         super.onDestroy();
+        stopMusic();
+        releaseSfx();
      }
 }
