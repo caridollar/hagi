@@ -1,2 +1,3 @@
-# hagi
-Workspace build APK oleh Lucky APK Builder (GitHub Actions)
+# audiogem.kuis.islam
+
+Dibangun otomatis menggunakan Lucky APK Builder & GitHub Actions.
