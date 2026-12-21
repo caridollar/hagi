@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "audiogem.ayampenyet"
+rootProject.name = "audio.gem.kuis.musik."
 include ':app'
