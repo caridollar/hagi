@@ -1,243 +1,171 @@
 package com.contoh.aplikasiku;
 
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static class Soal {
-        final String pertanyaan;
-        final String[] pilihan;
-        final int jawabanBenar;
+    private MediaPlayer mediaPlayer;
+    private TextView tvStatus;
 
-        Soal(String pertanyaan, String[] pilihan, int jawabanBenar) {
-            this.pertanyaan = pertanyaan;
-            this.pilihan = pilihan;
-            this.jawabanBenar = jawabanBenar;
-        }
-    }
-
-    private final Soal[] daftarSoal = {
-        new Soal("Rukun Islam yang pertama adalah...",
-            new String[]{"Shalat", "Syahadat", "Zakat", "Puasa"}, 1),
-        new Soal("Kitab suci yang diturunkan kepada Nabi Muhammad SAW adalah...",
-            new String[]{"Injil", "Taurat", "Zabur", "Al-Qur'an"}, 3),
-        new Soal("Jumlah rakaat shalat wajib Subuh adalah...",
-            new String[]{"2 rakaat", "3 rakaat", "4 rakaat", "1 rakaat"}, 0),
-        new Soal("Puasa Ramadhan diwajibkan pada bulan...",
-            new String[]{"Syawal", "Muharram", "Ramadhan", "Dzulhijjah"}, 2),
-        new Soal("Nabi yang dikenal sebagai Ulul Azmi dan membangun Ka'bah bersama putranya Ismail adalah...",
-            new String[]{"Nabi Musa AS", "Nabi Ibrahim AS", "Nabi Isa AS", "Nabi Nuh AS"}, 1)
+    // Daftar resource audio di folder res/raw/ (audio1.mp3 s.d. audio6.mp3)
+    private final int[] audioResIds = {
+        R.raw.audio1,
+        R.raw.audio2,
+        R.raw.audio3,
+        R.raw.audio4,
+        R.raw.audio5,
+        R.raw.audio6
     };
 
-    private int indeksSoal = 0;
-    private int skor = 0;
-    private boolean sedangMenjawab = false;
-
-    private TextView tvStatus;
-    private TextView tvPertanyaan;
-    private TextView tvFeedback;
-    private Button[] btnPilihan = new Button[4];
-    private Button btnUlang;
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    // Label aksi game penjual ayam penyet untuk tiap audio
+    private final String[] audioLabels = {
+        "Audio 1: Sambut Pembeli",
+        "Audio 2: Ulek Sambal Pedas",
+        "Audio 3: Goreng Ayam Penyet",
+        "Audio 4: Penyet Ayam & Lalapan",
+        "Audio 5: Pesanan Siap Disajikan",
+        "Audio 6: Terima Kasih & Bayar"
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setBackgroundColor(Color.parseColor("#FFF8E7"));
+
         LinearLayout rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
-        rootLayout.setBackgroundColor(Color.parseColor("#0F2A24"));
-        int pad = dp(20);
-        rootLayout.setPadding(pad, pad, pad, pad);
+        rootLayout.setPadding(40, 50, 40, 50);
         rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+        scrollView.addView(rootLayout);
 
-        TextView tvJudul = new TextView(this);
-        tvJudul.setText("KUIS ISLAMI");
-        tvJudul.setTextColor(Color.parseColor("#F5C451"));
-        tvJudul.setTextSize(24f);
-        tvJudul.setTypeface(null, Typeface.BOLD);
-        tvJudul.setGravity(Gravity.CENTER);
-        rootLayout.addView(tvJudul);
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText("GAME PENJUAL AYAM PENYET");
+        tvTitle.setTextSize(22f);
+        tvTitle.setTextColor(Color.parseColor("#7A1C1C"));
+        tvTitle.setGravity(Gravity.CENTER);
+        tvTitle.setPadding(0, 0, 0, 16);
+        rootLayout.addView(tvTitle);
 
         tvStatus = new TextView(this);
-        tvStatus.setTextColor(Color.parseColor("#D8EAE5"));
+        tvStatus.setText("Status: Siap memutar audio (1 - 6)");
         tvStatus.setTextSize(15f);
+        tvStatus.setTextColor(Color.parseColor("#4A3525"));
         tvStatus.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        statusParams.topMargin = dp(8);
-        statusParams.bottomMargin = dp(18);
-        rootLayout.addView(tvStatus, statusParams);
+        tvStatus.setPadding(16, 12, 16, 28);
+        rootLayout.addView(tvStatus);
 
-        LinearLayout cardSoal = new LinearLayout(this);
-        cardSoal.setOrientation(LinearLayout.VERTICAL);
-        cardSoal.setBackground(buatBackground("#183E35", "#2B6456", 16f));
-        cardSoal.setPadding(dp(18), dp(22), dp(18), dp(22));
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cardParams.bottomMargin = dp(18);
-        rootLayout.addView(cardSoal, cardParams);
+        // Buat tombol untuk memanggil audio1 sampai audio6
+        for (int i = 0; i < audioResIds.length; i++) {
+            final int index = i;
+            Button btnAudio = new Button(this);
+            btnAudio.setText(audioLabels[i]);
+            btnAudio.setTextColor(Color.WHITE);
+            btnAudio.setTextSize(15f);
+            btnAudio.setAllCaps(false);
 
-        tvPertanyaan = new TextView(this);
-        tvPertanyaan.setTextColor(Color.WHITE);
-        tvPertanyaan.setTextSize(18f);
-        tvPertanyaan.setTypeface(null, Typeface.BOLD);
-        tvPertanyaan.setLineSpacing(dp(4), 1.1f);
-         cardSoal.addView(tvPertanyaan);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#C62828"));
+            bg.setCornerRadius(24f);
+            btnAudio.setBackground(bg);
 
-        for (int i = 0; i < 4; i++) {
-            final int posisi = i;
-            Button btn = new Button(this);
-            btn.setAllCaps(false);
-            btn.setTextSize(15f);
-            btn.setTextColor(Color.WHITE);
-            btn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            btn.setPadding(dp(16), dp(14), dp(16), dp(14));
-            btn.setBackground(buatBackground("#1D4A3F", "#387D6B", 12f));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            params.setMargins(0, 0, 0, 20);
+            btnAudio.setLayoutParams(params);
+            btnAudio.setPadding(24, 32, 24, 32);
 
-            LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            btnParams.bottomMargin = dp(10);
+            btnAudio.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    playAudio(index);
+                }
+            });
 
-            btn.setOnClickListener(v -> periksaJawaban(posisi));
-            btnPilihan[i] = btn;
-            rootLayout.addView(btn, btnParams);
+            rootLayout.addView(btnAudio);
         }
 
-        tvFeedback = new TextView(this);
-        tvFeedback.setTextSize(15f);
-        tvFeedback.setTypeface(null, Typeface.BOLD);
-        tvFeedback.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams fbParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        fbParams.topMargin = dp(8);
-        fbParams.bottomMargin = dp(12);
-        rootLayout.addView(tvFeedback, fbParams);
+        // Tombol hentikan audio
+        Button btnStop = new Button(this);
+        btnStop.setText("Stop Audio");
+        btnStop.setTextColor(Color.WHITE);
+        btnStop.setAllCaps(false);
 
-        btnUlang = new Button(this);
-        btnUlang.setText("Main Lagi");
-        btnUlang.setAllCaps(false);
-        btnUlang.setTextSize(15f);
-        btnUlang.setTypeface(null, Typeface.BOLD);
-        btnUlang.setTextColor(Color.parseColor("#0F2A24"));
-        btnUlang.setBackground(buatBackground("#F5C451", "#FFE082", 12f));
-        btnUlang.setVisibility(View.GONE);
-        btnUlang.setOnClickListener(v -> mulaiKuisBaru());
-        rootLayout.addView(btnUlang, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        setContentView(rootLayout);
-        mulaiKuisBaru();
-    }
-
-    private void mulaiKuisBaru() {
-        handler.removeCallbacksAndMessages(null);
-        indeksSoal = 0;
-        skor = 0;
-        btnUlang.setVisibility(View.GONE);
-        for (Button btn : btnPilihan) {
-            btn.setVisibility(View.VISIBLE);
-        }
-        tampilkanSoal();
-    }
-
-    private void tampilkanSoal() {
-        sedangMenjawab = false;
-        Soal soalSaatIni = daftarSoal[indeksSoal];
-
-        tvStatus.setText("Soal " + (indeksSoal + 1) + " / " + daftarSoal.length + "   |   Skor: " + skor);
-        tvPertanyaan.setText(soalSaatIni.pertanyaan);
-        tvFeedback.setText("");
-
-        String[] huruf = {"A. ", "B. ", "C. ", "D. "};
-        for (int i = 0; i < 4; i++) {
-            btnPilihan[i].setEnabled(true);
-            btnPilihan[i].setText(huruf[i] + soalSaatIni.pilihan[i]);
-            btnPilihan[i].setBackground(buatBackground("#1D4A3F", "#387D6B", 12f));
-        }
-    }
-
-    private void periksaJawaban(int pilihanUser) {
-        if (sedangMenjawab) return;
-        sedangMenjawab = true;
-
-        for (Button btn : btnPilihan) {
-            btn.setEnabled(false);
-        }
-
-        Soal soalSaatIni = daftarSoal[indeksSoal];
-        if (pilihanUser == soalSaatIni.jawabanBenar) {
-            skor += 20;
-            btnPilihan[pilihanUser].setBackground(buatBackground("#1E7E48", "#2EA863", 12f));
-            tvFeedback.setTextColor(Color.parseColor("#6EE7A0"));
-            tvFeedback.setText("MasyaAllah, jawaban benar! (+20)");
-        } else {
-            btnPilihan[pilihanUser].setBackground(buatBackground("#9E2A2B", "#C93B3C", 12f));
-            btnPilihan[soalSaatIni.jawabanBenar].setBackground(buatBackground("#1E7E48", "#2EA863", 12f));
-            tvFeedback.setTextColor(Color.parseColor("#FCA5A5"));
-            tvFeedback.setText("Kurang tepat. Jawaban: " + soalSaatIni.pilihan[soalSaatIni.jawabanBenar]);
-        }
-
-        tvStatus.setText("Soal " + (indeksSoal + 1) + " / " + daftarSoal.length + "   |   Skor: " + skor);
-
-         handler.postDelayed(() -> {
-            indeksSoal++;
-            if (indeksSoal < daftarSoal.length) {
-                tampilkanSoal();
-            } else {
-                tampilkanHasilAkhir();
+        GradientDrawable stopBg = new GradientDrawable();
+        stopBg.setColor(Color.parseColor("#424242"));
+        stopBg.setCornerRadius(24f);
+        btnStop.setBackground(stopBg);
+        btnStop.setPadding(24, 24, 24, 24);
+        btnStop.setOnClickListener(new View.OnClickListener() {
+             @Override
+            public void onClick(View v) {
+                stopAudio();
+                tvStatus.setText("Status: Audio dihentikan");
             }
-        }, 1400);
+        });
+        rootLayout.addView(btnStop);
+
+        setContentView(scrollView);
     }
 
-    private void tampilkanHasilAkhir() {
-        tvStatus.setText("Kuis Selesai   |   Skor Akhir: " + skor);
-        tvPertanyaan.setText("Alhamdulillah, kamu telah menyelesaikan semua soal kuis Islami.");
+    // Method publik agar bisa dipanggil langsung dari bagian lain di class ini
+    public void playAudio(int index) {
+        if (index < 0 || index >= audioResIds.length) {
+            return;
+        }
+        stopAudio();
 
-        String pesan;
-        if (skor >= 80) {
-            pesan = "Luar biasa! Nilai kamu " + skor + " dari " + (daftarSoal.length * 20) + ".";
-        } else if (skor >= 60) {
-            pesan = "Bagus! Nilai kamu " + skor + " dari " + (daftarSoal.length * 20) + ". Terus tingkatkan!";
-        } else {
-            pesan = "Nilai kamu " + skor + " dari " + (daftarSoal.length * 20) + ". Yuk coba lagi!";
+        int resId = audioResIds[index];
+        mediaPlayer = MediaPlayer.create(this, resId);
+
+        if (mediaPlayer == null) {
+            String msg = "File res/raw/audio" + (index + 1) + " belum ditemukan";
+            tvStatus.setText("Status: " + msg);
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+            return;
         }
 
-        tvFeedback.setTextColor(Color.parseColor("#F5C451"));
-        tvFeedback.setText(pesan);
+        tvStatus.setText("Memutar: " + audioLabels[index]);
+        mediaPlayer.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+            @Override
+            public void onCompletion(MediaPlayer mp) {
+                tvStatus.setText("Status: Selesai diputar");
+                stopAudio();
+            }
+        });
+        mediaPlayer.start();
+    }
 
-        for (Button btn : btnPilihan) {
-            btn.setVisibility(View.GONE);
+    public void stopAudio() {
+        if (mediaPlayer != null) {
+            try {
+                if (mediaPlayer.isPlaying()) {
+                    mediaPlayer.stop();
+                }
+            } catch (IllegalStateException ignored) {
+            }
+            mediaPlayer.release();
+            mediaPlayer = null;
         }
-        btnUlang.setVisibility(View.VISIBLE);
-    }
-
-    private GradientDrawable buatBackground(String warnaIsi, String warnaBorder, float radiusDp) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(Color.parseColor(warnaIsi));
-        drawable.setStroke(dp(1), Color.parseColor(warnaBorder));
-        drawable.setCornerRadius(dp((int) radiusDp));
-        return drawable;
-    }
-
-    private int dp(int nilai) {
-        return Math.round(nilai * getResources().getDisplayMetrics().density);
     }
 
     @Override
     protected void onDestroy() {
+        stopAudio();
         super.onDestroy();
-        handler.removeCallbacksAndMessages(null);
      }
 }
