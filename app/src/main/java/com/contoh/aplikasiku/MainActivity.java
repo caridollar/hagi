@@ -1,277 +1,171 @@
 package com.contoh.aplikasiku;
 
+// Sesuaikan dengan nama package project Anda
+
+import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import androidx.appcompat.app.AppCompatActivity;
+import android.widget.Toast;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
 
-    private MediaPlayer audioQuiz;
-    private TextView tvStatus, tvScore, tvQuestion;
-    private Button[] optionButtons = new Button[4];
-    private Button btnToggleAudio, btnRestart;
-
-    private final String[] questions = {
-        "1. Alat musik petik bertali enam yang sering dipakai mengiringi lagu akustik adalah?",
-        "2. Tanda tempo yang menunjukkan kecepatan lagu sedang adalah?",
-        "3. Tangga nada yang hanya terdiri dari lima nada pokok disebut?",
-        "4. Instrumen perkusi bernada yang dimainkan dengan cara dipukul menggunakan stik adalah?"
+    // Data Soal Kuis Islam
+    private String[] questions = {
+        "1. Siapakah nabi pertama yang diutus oleh Allah SWT?",
+        "2. Berapakah jumlah rakaat sholat wajib dalam sehari semalam?",
+        "3. Kitab suci Al-Qur'an diturunkan kepada Nabi Muhammad SAW melalui malaikat?",
+        "4. Kota manakah tempat kelahiran Nabi Muhammad SAW?",
+        "5. Rukun Islam yang ke-3 adalah?"
     };
 
-    private final String[][] options = {
-        {"Biola", "Gitar", "Cello", "Harpa"},
-        {"Allegro", "Largo", "Moderato", "Presto"},
-        {"Diatonis", "Kromatis", "Pentatonis", "Mayor"},
-        {"Simbal", "Triangle", "Marimba", "Tamborin"}
+    private String[][] options = {
+        {"Nabi Adam AS", "Nabi Ibrahim AS", "Nabi Musa AS", "Nabi Nuh AS"},
+        {"15 Rakaat", "17 Rakaat", "20 Rakaat", "12 Rakaat"},
+        {"Malaikat Mikail", "Malaikat Israfil", "Malaikat Jibril", "Malaikat Izrail"},
+        {"Madinah", "Makkah", "Yerusalem", "Mesir"},
+        {"Syahadat", "Sholat", "Zakat", "Puasa"}
     };
 
-    private final int[] correctAnswers = {1, 2, 2, 2};
+    private int[] correctAnswers = {0, 1, 2, 1, 2}; // Indeks jawaban benar (0-3)
 
-    private int currentIndex = 0;
+    private int currentQuestion = 0;
     private int score = 0;
-    private boolean isMuted = false;
+
+    // Komponen UI
+    private LinearLayout mainLayout;
+    private TextView tvScore, tvQuestion;
+    private Button[] btnOptions = new Button[4];
+    private Button btnRestart;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        LinearLayout rootLayout = new LinearLayout(this);
-        rootLayout.setOrientation(LinearLayout.VERTICAL);
-        rootLayout.setBackgroundColor(Color.parseColor("#121212"));
-        rootLayout.setPadding(48, 64, 48, 64);
-        rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+        // Membuat Layout Utama (Vertikal) secara programatik
+        mainLayout = new LinearLayout(this);
+        mainLayout.setOrientation(LinearLayout.VERTICAL);
+        mainLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+        mainLayout.setPadding(50, 80, 50, 80);
+        mainLayout.setBackgroundColor(Color.parseColor("#E8F5E9")); // Hijau lembut islami
 
-        LinearLayout topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams topBarParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        topBarParams.bottomMargin = 32;
-        topBar.setLayoutParams(topBarParams);
-
-        tvScore = new TextView(this);
-        tvScore.setTextColor(Color.parseColor("#BB86FC"));
-        tvScore.setTextSize(18f);
-        tvScore.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams scoreParams = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-        );
-        tvScore.setLayoutParams(scoreParams);
-
-        btnToggleAudio = new Button(this);
-        btnToggleAudio.setText("Audio: ON");
-        btnToggleAudio.setTextColor(Color.WHITE);
-        btnToggleAudio.setBackgroundColor(Color.parseColor("#2C2C2C"));
-        btnToggleAudio.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                toggleAudio();
-            }
-        });
-
-        topBar.addView(tvScore);
-        topBar.addView(btnToggleAudio);
-        rootLayout.addView(topBar);
-
+        // Judul Aplikasi
         TextView tvTitle = new TextView(this);
-        tvTitle.setText("KUIS MUSIK");
-        tvTitle.setTextColor(Color.WHITE);
-        tvTitle.setTextSize(26f);
+        tvTitle.setText("KUIS ISLAM");
+        tvTitle.setTextSize(26);
         tvTitle.setTypeface(null, Typeface.BOLD);
+        tvTitle.setTextColor(Color.parseColor("#1B5E20"));
         tvTitle.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        titleParams.bottomMargin = 24;
-        tvTitle.setLayoutParams(titleParams);
-        rootLayout.addView(tvTitle);
+        tvTitle.setPadding(0, 0, 0, 30);
+        mainLayout.addView(tvTitle);
 
+        // Teks Skor
+        tvScore = new TextView(this);
+        tvScore.setText("Skor: 0");
+        tvScore.setTextSize(18);
+        tvScore.setTextColor(Color.parseColor("#2E7D32"));
+        tvScore.setPadding(0, 0, 0, 40);
+        mainLayout.addView(tvScore);
+
+        // Teks Pertanyaan
         tvQuestion = new TextView(this);
-        tvQuestion.setTextColor(Color.parseColor("#E0E0E0"));
-        tvQuestion.setTextSize(18f);
-        tvQuestion.setLineSpacing(8f, 1.2f);
-        LinearLayout.LayoutParams questionParams = new  LinearLayout.LayoutParams(
+        tvQuestion.setTextSize(20);
+        tvQuestion.setTypeface(null, Typeface.BOLD);
+        tvQuestion.setTextColor(Color.parseColor("#212121"));
+        tvQuestion.setGravity(Gravity.CENTER);
+        tvQuestion.setPadding(20, 20, 20, 60);
+        mainLayout.addView(tvQuestion);
+
+        // Membuat 4 Tombol Pilihan Jawaban
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        questionParams.bottomMargin = 36;
-        tvQuestion.setLayoutParams(questionParams);
-        rootLayout.addView(tvQuestion);
+        btnParams.setMargins(0, 15, 0, 15);
 
         for (int i = 0; i < 4; i++) {
-            final int optionIndex = i;
-            Button btn = new Button(this);
-            btn.setTextColor(Color.WHITE);
-            btn.setTextSize(16f);
-            btn.setAllCaps(false);
-            btn.setBackgroundColor(Color.parseColor("#1F1F1F"));
-            LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            btnParams.bottomMargin = 20;
-            btn.setLayoutParams(btnParams);
-            btn.setPadding(24, 32, 24, 32);
+            btnOptions[i] = new Button(this);
+            btnOptions[i].setLayoutParams(btnParams);
+            btnOptions[i].setTextSize(16);
+            btnOptions[i].setTextColor(Color.WHITE);
+            btnOptions[i].setBackgroundColor(Color.parseColor("#388E3C"));
+            btnOptions[i].setPadding(20, 30, 20, 30);
 
-            btn.setOnClickListener(new View.OnClickListener() {
+            final int selectedIndex = i;
+            btnOptions[i].setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    checkAnswer(optionIndex);
+                    checkAnswer(selectedIndex);
                 }
             });
-
-            optionButtons[i] = btn;
-            rootLayout.addView(btn);
+            mainLayout.addView(btnOptions[i]);
         }
 
-        tvStatus = new TextView(this);
-        tvStatus.setTextColor(Color.parseColor("#03DAC6"));
-        tvStatus.setTextSize(16f);
-        tvStatus.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        statusParams.topMargin = 16;
-        statusParams.bottomMargin = 24;
-        tvStatus.setLayoutParams(statusParams);
-        rootLayout.addView(tvStatus);
-
+        // Tombol  Ulangi Kuis (Disembunyikan di awal)
         btnRestart = new Button(this);
-        btnRestart.setText("Main Lagi");
-        btnRestart.setTextColor(Color.BLACK);
-        btnRestart.setBackgroundColor(Color.parseColor("#03DAC6"));
+        btnRestart.setText("Ulangi Kuis");
+        btnRestart.setLayoutParams(btnParams);
+        btnRestart.setTextSize(18);
+        btnRestart.setTextColor(Color.WHITE);
+        btnRestart.setBackgroundColor(Color.parseColor("#0288D1"));
         btnRestart.setVisibility(View.GONE);
         btnRestart.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                restartGame();
+                restartQuiz();
             }
         });
-        rootLayout.addView(btnRestart);
+        mainLayout.addView(btnRestart);
 
-        setContentView(rootLayout);
+        // Menampilkan layout ke layar
+        setContentView(mainLayout);
 
-        initAudioQuiz();
+        // Memuat soal pertama
         loadQuestion();
     }
 
-    private void initAudioQuiz() {
-        audioQuiz = MediaPlayer.create(this, R.raw.audio_quiz);
-        if (audioQuiz != null) {
-            audioQuiz.setLooping(true);
-            if (!isMuted) {
-                audioQuiz.start();
-            }
-        }
-    }
-
-    private void toggleAudio() {
-        isMuted = !isMuted;
-        if (audioQuiz != null) {
-            if (isMuted) {
-                audioQuiz.pause();
-                btnToggleAudio.setText("Audio: OFF");
-            } else {
-                audioQuiz.start();
-                btnToggleAudio.setText("Audio: ON");
-            }
-        }
-    }
-
     private void loadQuestion() {
-        tvScore.setText("Skor: " + score);
-        tvStatus.setText("");
-
-        if (currentIndex < questions.length) {
-            tvQuestion.setText(questions[currentIndex]);
+        if (currentQuestion < questions.length) {
+            tvQuestion.setText(questions[currentQuestion]);
             for (int i = 0; i < 4; i++) {
-                optionButtons[i].setText(options[currentIndex][i]);
-                optionButtons[i].setEnabled(true);
-                optionButtons[i].setBackgroundColor(Color.parseColor("#1F1F1F"));
+                btnOptions[i].setText(options[currentQuestion][i]);
+                btnOptions[i].setVisibility(View.VISIBLE);
             }
+            btnRestart.setVisibility(View.GONE);
         } else {
-            showFinishScreen();
+            showResult();
         }
     }
 
     private void checkAnswer(int selectedIndex) {
-        for (Button btn : optionButtons) {
-            btn.setEnabled(false);
-        }
-
-        if (selectedIndex == correctAnswers[currentIndex]) {
-            score += 25;
-            optionButtons[selectedIndex].setBackgroundColor(Color.parseColor("#1B5E20"));
-            tvStatus.setText("Benar! +25 poin");
+        if (selectedIndex == correctAnswers[currentQuestion]) {
+            score += 20;
+            Toast.makeText(this, "Benar!", Toast.LENGTH_SHORT).show();
         } else {
-            optionButtons[selectedIndex].setBackgroundColor(Color.parseColor("#B71C1C"));
-             optionButtons[correctAnswers[currentIndex]].setBackgroundColor(Color.parseColor("#1B5E20"));
-            tvStatus.setText("Kurang tepat! Jawaban benar: " + options[currentIndex][correctAnswers[currentIndex]]);
+            Toast.makeText(this, "Kurang tepat!", Toast.LENGTH_SHORT).show();
         }
-
         tvScore.setText("Skor: " + score);
-
-        tvQuestion.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                currentIndex++;
-                loadQuestion();
-            }
-        }, 1200);
-    }
-
-    private void showFinishScreen() {
-        tvQuestion.setText("Kuis Selesai! Total skor kamu: " + score + " dari " + (questions.length * 25));
-        for (Button btn : optionButtons) {
-            btn.setVisibility(View.GONE);
-        }
-        tvStatus.setText("Audio latar tetap diputar di latar belakang.");
-        btnRestart.setVisibility(View.VISIBLE);
-    }
-
-    private void restartGame() {
-        score = 0;
-        currentIndex = 0;
-        btnRestart.setVisibility(View.GONE);
-        for (Button btn : optionButtons) {
-            btn.setVisibility(View.VISIBLE);
-        }
+        currentQuestion++;
         loadQuestion();
     }
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        if (audioQuiz != null && audioQuiz.isPlaying()) {
-            audioQuiz.pause();
+    private void showResult() {
+        tvQuestion.setText("Kuis Selesai!\nSkor Akhir Anda: " + score + " / " + (questions.length * 20));
+        for (int i = 0; i < 4; i++) {
+            btnOptions[i].setVisibility(View.GONE);
         }
+        btnRestart.setVisibility(View.VISIBLE);
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (audioQuiz != null && !isMuted && !audioQuiz.isPlaying()) {
-            audioQuiz.start();
-        }
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (audioQuiz != null) {
-            audioQuiz.release();
-            audioQuiz = null;
-        }
+    private void restartQuiz() {
+        currentQuestion = 0;
+        score = 0;
+        tvScore.setText("Skor: 0");
+        loadQuestion();
      }
 }

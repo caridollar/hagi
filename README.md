@@ -1,3 +1,3 @@
-# kuis.musik
+# kuis.islam
 
 Dibangun otomatis menggunakan Lucky APK Builder & GitHub Actions.
