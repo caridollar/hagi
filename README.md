@@ -1,3 +1,3 @@
-# audio.gem.kuis.musik.
+# kuis.musik
 
 Dibangun otomatis menggunakan Lucky APK Builder & GitHub Actions.
