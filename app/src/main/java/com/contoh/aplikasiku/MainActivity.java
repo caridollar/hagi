@@ -2,211 +2,427 @@ package com.contoh.aplikasiku;
 
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
-    private TextView tvLevel, tvSkor, tvSoal, tvFeedback;
-    private Button[] btnOpsi = new Button[4];
-    private Button btnLanjut;
+    private static class Question {
+        final String level;
+        final String category;
+        final String prompt;
+        final String[] options;
+        final int correctIndex;
+        final String explanation;
 
-    // 10 Level: Level 1 (mudah) -> Level 10 (sangat menantang)
-    private String[] soalList = {
-        // Level 1
-        "Alat musik petik bertali enam yang populer di berbagai genre adalah?",
-        // Level 2
-        "Pencipta lagu nasional 'Indonesia Raya' adalah?",
-        // Level 3
-        "Tanda diam penuh (whole rest) pada birama 4/4 bernilai berapa ketukan?",
-        // Level 4
-        "Interval dari nada C ke G dalam tangga nada mayor disebut?",
-        // Level 5
-        "Komposer klasik asal Jerman yang menulis 'Für Elise' dan Simfoni ke-9 adalah?",
-        // Level 6
-        "Dalam teori musik, tangga nada yang memiliki 5 tanda kres (#) adalah?",
-        // Level 7
-        "Istilah dinamika 'sforzando' (sfz) menandakan permainan yang?",
-        // Level 8
-        "Akord triad minor (contoh: A minor) tersusun atas interval apa dari root note?",
-        // Level 9
-        "Mode tangga nada diatonis yang memiliki setengah langkah (semitone) antara derajat ke-1 dan ke-2 adalah?",
-        // Level 10
-        "Poliritme 3:2 dalam notasi dan praktik musik sering disebut juga sebagai?"
-    };
+        Question(String level, String category, String prompt, String[] options, int correctIndex, String explanation) {
+            this.level = level;
+            this.category = category;
+            this.prompt = prompt;
+            this.options = options;
+            this.correctIndex = correctIndex;
+            this.explanation = explanation;
+        }
+    }
 
-    private String[][] opsiList = {
-        {"Biola", "Gitar", "Drum", "Saxophone"},
-        {"Ismail Marzuki", "C. Simanjuntak", "W.R. Supratman", "Kusbini"},
-        {"1 ketuk", "2 ketuk", "3 ketuk", "4 ketuk"},
-        {"Major Third", "Perfect Fourth", "Perfect Fifth", "Minor Sixth"},
-        {"Mozart", "Bach", "Beethoven", "Chopin"},
-        {"B Mayor", "F# Mayor", "D Mayor", "Ab Mayor"},
-        {"Sangat lembut perlahan", "Tiba-tiba ditekan kuat/aksen", "Melambat bertahap", "Dimainkan staccato pendek"},
-        {"Root - Major 3rd - Perfect 5th", "Root - Minor 3rd - Perfect 5th", "Root - Minor 3rd - Diminished 5th", "Root - Major 3rd - Augmented 5th"},
-        {"Dorian", "Mixolydian", "Phrygian", "Lydian"},
-        {"Hemiola", "Syncopation", "Ostinato", "Rubato"}
-    };
+    private final List<Question> questions = new ArrayList<>();
+    private int currentIndex = 0;
+    private int score = 0;
+    private boolean answered = false;
 
-    private int[] jawabanBenar = {1, 2, 3, 2, 2, 0, 1, 1, 2, 0};
-
-    private int levelSaatIni = 0; // 0 = Level 1, 9 = Level 10
-    private int skor = 0;
-    private boolean sudahMenjawab = false;
+    private TextView tvProgress;
+    private TextView tvScore;
+    private TextView tvBadge;
+    private TextView tvQuestion;
+    private TextView tvFeedback;
+    private LinearLayout optionsContainer;
+    private Button btnNext;
+    private final List<Button> optionButtons = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        initQuestions();
+        buildProgrammaticUI();
+        renderQuestion();
+    }
 
+    private void initQuestions() {
+        questions.clear();
+
+        // --- LEVEL 1: GAMPANG ---
+        questions.add(new Question(
+                "GAMPANG", "Instrumen Dasar",
+                "Alat musik manakah yang umumnya memiliki 6 senar dan dimainkan dengan cara dipetik atau digenjreng?",
+                new String[]{"Biola", "Gitar Akustik", "Drum", "Flute"},
+                1,
+                "Gitar akustik standar memiliki 6 senar (E-A-D-G-B-E)."
+        ));
+
+        questions.add(new Question(
+                "GAMPANG", "Notasi & Ritme",
+                "Dalam birama 4/4, berapa ketukan yang dimiliki oleh satu not penuh (whole note)?",
+                new String[]{"1 ketuk", "2 ketuk", "4 ketuk", "8 ketuk"},
+                2,
+                "Not penuh bernilai 4 ketukan dalam birama 4/4."
+        ));
+
+        questions.add(new Question(
+                "GAMPANG", "Jenis Suara",
+                "Istilah untuk suara nyanyian wanita yang paling tinggi jangkauannya adalah...",
+                new String[]{"Alto", "Bass", "Tenor", "Sopran"},
+                3,
+                "Sopran adalah register suara tertinggi pada paduan suara klasik."
+        ));
+
+        // --- LEVEL 2: MENENGAH ---
+        questions.add(new Question(
+                "MENENGAH", "Tangga Nada",
+                "Tangga nada C Mayor terdiri dari not apa saja?",
+                new String[]{
+                        "C - D - E - F - G - A - B - C",
+                        "C - D - Eb - F - G - Ab - Bb - C",
+                        "C - D - E - F# - G - A - B - C",
+                        "C - Db - E - F - G - Ab - B - C"
+                },
+                0,
+                "C Mayor tidak memiliki kres (#) maupun mol (b)."
+        ));
+
+        questions.add(new Question(
+                "MENENGAH", "Interval",
+                "Jarak interval dari not C ke G disebut...",
+                new String[]{"Major Third", "Perfect Fifth", "Minor Sixth", "Octave"},
+                1,
+                "C ke G berjarak 7 semitone, yang merupakan interval Perfect Fifth."
+        ));
+
+        questions.add(new Question(
+                 "MENENGAH", "Tempo & Dinamika",
+                "Tanda dinamika 'piano (p)' dan 'forte (f)' secara berurutan berarti...",
+                new String[]{"Cepat dan lambat", "Keras dan lembut", "Lembut dan keras", "Staccato dan legato"},
+                2,
+                "Piano (p) berarti lembut, sedangkan forte (f) berarti keras."
+        ));
+
+        // --- LEVEL 3: LUMAYAN RUMIT ---
+        questions.add(new Question(
+                "LUMAYAN RUMIT", "Akord & Harmoni",
+                "Not penyusun akord G Mayor 7 (Gmaj7) adalah...",
+                new String[]{
+                        "G - B - D - F",
+                        "G - Bb - D - F",
+                        "G - B - D - F#",
+                        "G - B - D# - F#"
+                },
+                2,
+                "Gmaj7 terdiri dari root (G), major 3rd (B), perfect 5th (D), dan major 7th (F#)."
+        ));
+
+        questions.add(new Question(
+                "LUMAYAN RUMIT", "Mode & Teori",
+                "Mode 'Dorian' dari tangga nada C setara dengan memainkan tangga nada mayor dari not...",
+                new String[]{"D Mayor", "Bb Mayor", "F Mayor", "G Mayor"},
+                1,
+                "C Dorian memiliki 2 mol (Bb dan Eb), yang identik dengan tanda mula Bb Mayor."
+        ));
+
+        questions.add(new Question(
+                "LUMAYAN RUMIT", "Birama & Poliritme",
+                "Birama 7/8 paling alami dikelompokkan ritmenya menjadi...",
+                new String[]{
+                        "2 + 2 + 3 atau 3 + 2 + 2",
+                        "4 + 3 saja",
+                        "3 + 3 + 1 selalu",
+                        "2 + 2 + 2 + 1 selalu"
+                },
+                0,
+                "Birama asimetris 7/8 umum dibagi menjadi grup ketukan pendek-panjang seperti 2+2+3 atau 3+2+2."
+        ));
+    }
+
+    private void buildProgrammaticUI() {
         ScrollView scrollView = new ScrollView(this);
+        scrollView.setBackgroundColor(Color.parseColor("#0F172A"));
         scrollView.setFillViewport(true);
-        scrollView.setBackgroundColor(Color.parseColor("#101216"));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        int pad = dp(18);
-        root.setPadding(pad, pad, pad, pad);
+        root.setPadding(48, 56, 48, 56);
         scrollView.addView(root);
 
-        TextView tvJudul = new TextView(this);
-        tvJudul.setText("MUSIC QUIZ - 10 LEVELS");
-        tvJudul.setTextColor(Color.parseColor("#22C55E"));
-        tvJudul.setTextSize(22);
-        tvJudul.setTypeface(Typeface.DEFAULT_BOLD);
-        tvJudul.setGravity(Gravity.CENTER);
-        root.addView(tvJudul);
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText("MUSIC THEORY & EAR QUIZ");
+        tvTitle.setTextColor(Color.parseColor("#38BDF8"));
+        tvTitle.setTextSize(22f);
+        tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        tvTitle.setGravity(Gravity.CENTER);
+        root.addView(tvTitle);
 
-        LinearLayout infoBar = new LinearLayout(this);
-        infoBar.setOrientation(LinearLayout.HORIZONTAL);
-        infoBar.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        infoParams.topMargin = dp(10);
-        infoParams.bottomMargin = dp(16);
-        root.addView(infoBar, infoParams);
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams topBarParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        topBarParams.topMargin = 28;
+        topBar.setLayoutParams(topBarParams);
 
-        tvLevel = new  TextView(this);
-        tvLevel.setTextColor(Color.parseColor("#FACC15"));
-        tvLevel.setTextSize(15);
-        tvLevel.setTypeface(Typeface.DEFAULT_BOLD);
+        tvProgress = new TextView(this);
+        tvProgress.setTextColor(Color.parseColor("#CBD5E1"));
+        tvProgress.setTextSize(14f);
+        tvProgress.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        tvSkor = new TextView(this);
-        tvSkor.setTextColor(Color.parseColor("#CBD5E1"));
-        tvSkor.setTextSize(15);
-        tvSkor.setTypeface(Typeface.DEFAULT_BOLD);
+        tvScore = new TextView(this);
+        tvScore.setTextColor(Color.parseColor("#4ADE80"));
+        tvScore.setTextSize(15f);
+        tvScore.setTypeface(Typeface.DEFAULT_BOLD);
 
-        LinearLayout.LayoutParams halfParams = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        tvLevel.setGravity(Gravity.START);
-        tvSkor.setGravity(Gravity.END);
-        infoBar.addView(tvLevel, halfParams);
-        infoBar.addView(tvSkor, halfParams);
+        topBar.addView(tvProgress);
+        topBar.addView(tvScore);
+        root.addView(topBar);
 
-        tvSoal = new TextView(this);
-        tvSoal.setTextColor(Color.WHITE);
-        tvSoal.setTextSize(18);
-        tvSoal.setTypeface(Typeface.DEFAULT_BOLD);
-        tvSoal.setGravity(Gravity.CENTER);
-        tvSoal.setBackgroundColor(Color.parseColor("#1E2430"));
-        tvSoal.setPadding(dp(16), dp(22), dp(16), dp(22));
-        LinearLayout.LayoutParams soalParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        soalParams.bottomMargin = dp(18);
-        root.addView(tvSoal, soalParams);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(40, 40, 40, 40);
+        card.setBackground(createRoundedBg("#1E293B", "#334155", 28, 2));
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardParams.topMargin = 24;
+        card.setLayoutParams(cardParams);
 
+        tvBadge = new  TextView(this);
+        tvBadge.setTextSize(12f);
+        tvBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        tvBadge.setPadding(24, 10, 24, 10);
+        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tvBadge.setLayoutParams(badgeParams);
+        card.addView(tvBadge);
+
+        tvQuestion = new TextView(this);
+        tvQuestion.setTextColor(Color.parseColor("#F8FAFC"));
+        tvQuestion.setTextSize(18f);
+        tvQuestion.setLineSpacing(8f, 1.15f);
+        LinearLayout.LayoutParams qParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qParams.topMargin = 24;
+        tvQuestion.setLayoutParams(qParams);
+        card.addView(tvQuestion);
+
+        root.addView(card);
+
+        optionsContainer = new LinearLayout(this);
+        optionsContainer.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams optContainerParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        optContainerParams.topMargin = 28;
+        optionsContainer.setLayoutParams(optContainerParams);
+
+        optionButtons.clear();
         for (int i = 0; i < 4; i++) {
-            final int pilihan = i;
-            btnOpsi[i] = new Button(this);
-            btnOpsi[i].setTextColor(Color.WHITE);
-            btnOpsi[i].setTextSize(15);
-            btnOpsi[i].setAllCaps(false);
-            btnOpsi[i].setBackgroundColor(Color.parseColor("#273042"));
-            btnOpsi[i].setPadding(dp(14), dp(14), dp(14), dp(14));
+            final int optionIdx = i;
+            Button btn = new Button(this);
+            btn.setAllCaps(false);
+            btn.setTextSize(15f);
+            btn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            btn.setPadding(36, 28, 36, 28);
+            btn.setTextColor(Color.parseColor("#F1F5F9"));
+            btn.setBackground(createRoundedBg("#1E293B", "#475569", 22, 2));
 
             LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            btnParams.bottomMargin = dp(10);
-            root.addView(btnOpsi[i], btnParams);
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            btnParams.bottomMargin = 18;
+            btn.setLayoutParams(btnParams);
 
-            btnOpsi[i].setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    cekJawaban(pilihan);
-                }
-            });
+            btn.setOnClickListener(v -> handleAnswer(optionIdx));
+            optionButtons.add(btn);
+            optionsContainer.addView(btn);
         }
+        root.addView(optionsContainer);
 
         tvFeedback = new TextView(this);
-        tvFeedback.setTextSize(14);
-        tvFeedback.setTypeface(Typeface.DEFAULT_BOLD);
-        tvFeedback.setGravity(Gravity.CENTER);
+        tvFeedback.setTextSize(14f);
+        tvFeedback.setLineSpacing(6f, 1.1f);
+        tvFeedback.setPadding(32, 24, 32, 24);
+        tvFeedback.setVisibility(View.GONE);
         LinearLayout.LayoutParams fbParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        fbParams.topMargin = dp(8);
-        fbParams.bottomMargin = dp(14);
-        root.addView(tvFeedback, fbParams);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fbParams.topMargin = 8;
+        tvFeedback.setLayoutParams(fbParams);
+        root.addView(tvFeedback);
 
-        btnLanjut = new Button(this);
-        btnLanjut.setTextColor(Color.BLACK);
-        btnLanjut.setTextSize(15);
-        btnLanjut.setTypeface(Typeface.DEFAULT_BOLD);
-        btnLanjut.setAllCaps(false);
-        btnLanjut.setBackgroundColor(Color.parseColor("#22C55E"));
-        btnLanjut.setPadding(dp(16), dp(12), dp(16), dp(12));
-        LinearLayout.LayoutParams lanjutParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        root.addView(btnLanjut, lanjutParams);
+        btnNext = new Button(this);
+        btnNext.setAllCaps(false);
+        btnNext.setText("Soal Berikutnya");
+        btnNext.setTextSize(16f);
+        btnNext.setTypeface(Typeface.DEFAULT_BOLD);
+        btnNext.setTextColor(Color.parseColor("#0F172A"));
+        btnNext.setBackground(createRoundedBg("#38BDF8", "#38BDF8", 24, 0));
+        btnNext.setPadding(32, 30, 32, 30);
+        btnNext.setVisibility(View.GONE);
 
-        pasangkanListenerLanjut();
+        LinearLayout.LayoutParams nextParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nextParams.topMargin = 24;
+        btnNext.setLayoutParams(nextParams);
+
+        btnNext.setOnClickListener(v -> {
+            if (currentIndex < questions.size() - 1) {
+                currentIndex++;
+                renderQuestion();
+            } else {
+                showFinalResult();
+            }
+        });
+        root.addView(btnNext);
+
         setContentView(scrollView);
-        muatLevel();
     }
 
-    private void muatLevel() {
-        sudahMenjawab = false;
-        tvFeedback.setText("");
-        tvLevel.setText("Level " + (levelSaatIni + 1) + "/10");
-        tvSkor.setText("Skor: " + skor);
-        tvSoal.setText(soalList[levelSaatIni]);
+    private void renderQuestion() {
+        answered = false;
+        Question q = questions.get(currentIndex);
 
-        for (int i = 0; i < 4; i++) {
-            btnOpsi[i].setVisibility(View.VISIBLE);
-            btnOpsi[i].setEnabled(true);
-            btnOpsi[i].setText(opsiList[levelSaatIni][i]);
-            btnOpsi[i].setBackgroundColor(Color.parseColor("#273042"));
-            btnOpsi[i].setTextColor(Color.WHITE);
+        tvProgress.setText("Soal " + (currentIndex + 1) + " / " + questions.size());
+        tvScore.setText("Skor: " + score);
+
+        String badgeColor;
+        switch (q.level) {
+             case "GAMPANG":
+                badgeColor = "#16A34A";
+                break;
+            case "MENENGAH":
+                badgeColor = "#D97706";
+                break;
+            default:
+                badgeColor = "#DC2626";
+                break;
+        }
+        tvBadge.setText(q.level + " • " + q.category);
+        tvBadge.setTextColor(Color.WHITE);
+        tvBadge.setBackground(createRoundedBg(badgeColor, badgeColor, 16, 0));
+
+        tvQuestion.setText(q.prompt);
+
+        String[] labels = {"A", "B", "C", "D"};
+        for (int i = 0; i < optionButtons.size(); i++) {
+            Button btn = optionButtons.get(i);
+            btn.setEnabled(true);
+            btn.setText(labels[i] + ".  " + q.options[i]);
+            btn.setTextColor(Color.parseColor("#F1F5F9"));
+            btn.setBackground(createRoundedBg("#1E293B", "#475569", 22, 2));
         }
 
-        btnLanjut.setVisibility(View.INVISIBLE);
-        btnLanjut.setText(levelSaatIni == soalList.length - 1 ? "Lihat Hasil Akhir" : "Naik ke Level  Berikutnya");
+        tvFeedback.setVisibility(View.GONE);
+        btnNext.setVisibility(View.GONE);
     }
 
-    private void cekJawaban(int pilihan) {
-        if (sudahMenjawab) return;
-        sudahMenjawab = true;
+    private void handleAnswer(int selectedIndex) {
+        if (answered) return;
+        answered = true;
 
-        int benar = jawabanBenar[levelSaatIni];
-        // Poin makin besar seiring naiknya level: 10, 20, ..., 100
-        int poinLevel = (levelSaatIni + 1) * 10;
+        Question q = questions.get(currentIndex);
+        boolean isCorrect = (selectedIndex == q.correctIndex);
 
-        for (int i = 0; i < 4; i++) {
-            btnOpsi[i].setEnabled(false);
+        if (isCorrect) {
+            int points = "GAMPANG".equals(q.level) ? 10 : ("MENENGAH".equals(q.level) ? 20 : 30);
+            score += points;
+            tvScore.setText("Skor: " + score);
+            Toast.makeText(this, "Benar! +" + points + " poin", Toast.LENGTH_SHORT).show();
         }
 
-        if (pilihan == benar) {
-            skor += poinLevel;
-            btnOpsi[pilihan].setBackgroundColor(Color.parseColor("#22C55E"));
-            btnOpsi[pilihan].setTextColor(Color.BLACK);
-            tvFeedback.setText("Tepat! +" + poinLevel + " poin");
-            tvFeedback.setTextColor(Color.parseColor("#22C55E"));
+        for (int i = 0; i < optionButtons.size(); i++) {
+            Button btn = optionButtons.get(i);
+            btn.setEnabled(false);
+
+            if (i == q.correctIndex) {
+                btn.setBackground(createRoundedBg("#14532D", "#4ADE80", 22, 3));
+                btn.setTextColor(Color.parseColor("#DCFCE7"));
+            } else if (i == selectedIndex) {
+                btn.setBackground(createRoundedBg("#7F1D1D", "#F87171", 22, 3));
+                btn.setTextColor(Color.parseColor("#FEE2E2"));
+            } else {
+                btn.setTextColor(Color.parseColor("#64748B"));
+            }
+        }
+
+        tvFeedback.setVisibility(View.VISIBLE);
+        tvFeedback.setBackground(createRoundedBg("#0F172A", isCorrect ? "#22C55E" : "#EF4444", 18, 2));
+        tvFeedback.setTextColor(Color.parseColor("#E2E8F0"));
+        tvFeedback.setText((isCorrect ? "Tepat!\n" : "Kurang tepat.\n") + q.explanation);
+
+        btnNext.setVisibility(View.VISIBLE);
+        btnNext.setText(currentIndex == questions.size() - 1 ? "Lihat Hasil Akhir" : "Soal Berikutnya");
+    }
+
+    private void showFinalResult() {
+        int maxScore = 10 * 3 + 20 * 3 + 30 * 3; // 180
+        String rank;
+        if (score >= 150) {
+            rank = "Maestro Teori Musik";
+        } else if (score >= 90) {
+            rank = "Musisi Menengah";
         } else {
-            btnOpsi[pilihan].setBackgroundColor(Color.parseColor("#EF4444"));
-            btnOpsi[benar].setBackgroundColor(Color.parseColor("#22C55E"));
-             btnOpsi
+            rank = "Pemula Penuh Semangat";
+        }
+
+        tvProgress.setText("Selesai");
+        tvBadge.setText("HASIL AKHIR");
+        tvBadge.setBackground(createRoundedBg("#0284C7", "#0284C7", 16, 0));
+
+        tvQuestion.setText("Skor Kamu: " + score + " / " + maxScore + "\nPredikat: " + rank);
+
+        for (Button btn : optionButtons) {
+            btn.setEnabled(false);
+            btn.setText("");
+            btn.setBackground(createRoundedBg("#1E293B", "#1E293B", 22, 0));
+        }
+
+        tvFeedback.setVisibility(View.VISIBLE);
+        tvFeedback.setBackground(createRoundedBg("#0F172A", "#38BDF8", 18, 2));
+        tvFeedback.setTextColor(Color.parseColor("#E2E8F0"));
+        tvFeedback.setText("Kamu sudah menyelesaikan semua level mulai dari Gampang hingga Lumayan Rumit. Tekan tombol di bawah untuk mengacak ulang dan bermain lagi.");
+
+        btnNext.setVisibility(View.VISIBLE);
+        btnNext.setText("Main Lagi (Acak Soal)");
+        btnNext.setOnClickListener(v -> {
+            score = 0;
+            currentIndex = 0;
+            Collections.shuffle(questions);
+             btnNext.setOnClickListener(nextView -> {
+                if (currentIndex < questions.size() - 1) {
+                    currentIndex++;
+                    renderQuestion();
+                } else {
+                    showFinalResult();
+                }
+            });
+            renderQuestion();
+        });
+    }
+
+    private GradientDrawable createRoundedBg(String fillHex, String strokeHex, int radiusPx, int strokeWidthPx) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.RECTANGLE);
+        gd.setColor(Color.parseColor(fillHex));
+        gd.setCornerRadius(radiusPx);
+        if (strokeWidthPx > 0) {
+            gd.setStroke(strokeWidthPx, Color.parseColor(strokeHex));
+        }
+        return gd;
+     }
+}
