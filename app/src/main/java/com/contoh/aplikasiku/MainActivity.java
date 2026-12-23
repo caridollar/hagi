@@ -1,212 +1,270 @@
 package com.contoh.aplikasiku;
 
+import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
-import androidx.appcompat.app.AppCompatActivity;
+import android.widget.Toast;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
 
-    private static class SoalKuis {
-        final String pertanyaan;
-        final String[] pilihan;
-        final int jawabanBenar; // indeks 0..3
-
-        SoalKuis(String pertanyaan, String[] pilihan, int jawabanBenar) {
-            this.pertanyaan = pertanyaan;
-            this.pilihan = pilihan;
-            this.jawabanBenar = jawabanBenar;
+    // Data Soal Kuis: {Pertanyaan, Pilihan A, Pilihan B, Pilihan C, Pilihan D, Jawaban Benar}
+    private String[][] soalList = {
+        {
+            "Alat berbentuk spons lembut yang biasanya dipakai untuk meratakan foundation atau BB cream adalah...",
+            "Pinset", "Beauty Blender", "Curling Iron", "Nail Buffer", "Beauty Blender"
+        },
+        {
+            "Apa fungsi utama dari 'Eyelash Curler'?",
+            "Menghapus kuteks", "Melentikkan bulu mata", "Merapikan alis", "Mengeringkan cat kuku", "Melentikkan bulu mata"
+        },
+        {
+            "Alat untuk merapikan atau mencabut bulu alis yang berlebih disebut...",
+            "Spoolie", "Pinset (Tweezers)", "Jade Roller", "Lip Brush", "Pinset (Tweezers)"
+        },
+        {
+            "Sikat kecil berbentuk seperti sikat maskara yang dipakai untuk menyisir alis adalah...",
+            "Spoolie", "Caboki", "Puff Bedak", "Fan Brush", "Spoolie"
+        },
+        {
+            "Alat elektronik yang digunakan untuk meluruskan rambut adalah...",
+            "Hair Dryer", "Curling Iron", "Catokan (Hair Straightener)", "Facial Steamer", "Catokan (Hair Straightener)"
+        },
+        {
+            "Kapas khusus yang tidak mudah berserabut untuk membersihkan sisa makeup biasanya disebut...",
+            "Tisu Basah", "Kapas Wajah", "Micellar Pad", "Sheet Mask", "Kapas Wajah"
+        },
+        {
+            "Alat pijat wajah dari batu giok yang berfungsi melancarkan peredaran darah adalah...",
+            "Gua Sha / Jade Roller", "Dermaroller", "Blackhead Extractor", "Pore Vacuum", "Gua Sha / Jade Roller"
+        },
+        {
+            "Apa nama alat kecil untuk mengikir dan menghaluskan permukaan kuku?",
+            "Gunting Kuku", "Cuticle Pusher", "Kikir Kuku (Nail File)", "Pusher", "Kikir Kuku (Nail File)"
         }
-    }
-
-    private final SoalKuis[] daftarSoal = new SoalKuis[]{
-        new SoalKuis(
-            "Berapa jumlah senar pada gitar akustik standar?",
-            new String[]{"4 senar", "5 senar", "6 senar", "7 senar"},
-            2
-        ),
-        new SoalKuis(
-            "Tanda birama 4/4 sering juga disebut sebagai?",
-            new String[]{"Birama waltz", "Common time", "Compound meter", "Cut time"},
-            1
-        ),
-        new SoalKuis(
-            "Alat musik manakah yang termasuk keluarga idiophone?",
-            new String[]{"Biola", "Saxophone", "Gamelan gong", "Cello"},
-            2
-        ),
-        new SoalKuis(
-            "Not balok seperempat (quarter note) bernilai berapa ketukan pada birama 4/4?",
-            new String[]{"1 ketuk", "2 ketuk", "4 ketuk", "Setengah ketuk"},
-            0
-        ),
-        new SoalKuis(
-            "Tangga nada C mayor terdiri dari not apa saja tanpa kres (#) maupun mol (b)?",
-            new String[]{"C - D - E - F - G - A - B", "C - D - Eb - F - G - Ab - Bb", "G - A - B - C - D - E - F#", "F - G - A - Bb - C - D - E"},
-            0
-        )
     };
 
-    private int indeksSoal = 0;
+    private int indexSoal = 0;
     private int skor = 0;
-    private boolean sudahMenjawab = false;
+    private boolean sedangTransisi = false;
 
-    private TextView tvInfo;
-    private TextView tvPertanyaan;
-    private TextView tvStatus;
+    private TextView tvInfoSkor, tvPertanyaan, tvNomor;
     private Button[] btnPilihan = new Button[4];
-    private Button btnBerikutnya;
+    private Button btnRestart;
+    private LinearLayout layoutUtama, layoutGame, layoutSelesai;
+    private TextView tvHasilAkhir;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#121212"));
-        int pad = dp(20);
-        root.setPadding(pad, pad, pad, pad);
+        // Wadah Scroll agar aman di semua ukuran layar
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setFillViewport(true);
+        scrollView.setBackgroundColor(Color.parseColor("#FFF0F5")); // Warna pink pastel
 
-        tvInfo = new TextView(this);
-        tvInfo.setTextColor(Color.parseColor("#BB86FC"));
-        tvInfo.setTextSize(16f);
-        root.addView(tvInfo, params(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 0, 0, dp(12)));
+        layoutUtama = new LinearLayout(this);
+        layoutUtama.setOrientation(LinearLayout.VERTICAL);
+        layoutUtama.setPadding(50, 80, 50, 50);
+        layoutUtama.setGravity(Gravity.CENTER_HORIZONTAL);
+        scrollView.addView(layoutUtama);
 
+        // Judul Aplikasi
+        TextView tvJudul = new TextView(this);
+        tvJudul.setText("✨ Kuis Alat-Alat Cewek ✨");
+        tvJudul.setTextSize(24);
+        tvJudul.setTypeface(null, Typeface.BOLD);
+        tvJudul.setTextColor(Color.parseColor("#C2185B"));
+        tvJudul.setGravity(Gravity.CENTER);
+        tvJudul.setPadding(0, 0, 0, 40);
+        layoutUtama.addView(tvJudul);
+
+        // --- LAYOUT GAME ---
+        layoutGame = new LinearLayout(this);
+        layoutGame.setOrientation(LinearLayout.VERTICAL);
+        layoutGame.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+         // Baris Info (Nomor Soal & Skor)
+        LinearLayout layoutInfo = new LinearLayout(this);
+        layoutInfo.setOrientation(LinearLayout.HORIZONTAL);
+        layoutInfo.setPadding(0, 0, 0, 30);
+
+        tvNomor = new TextView(this);
+        tvNomor.setTextSize(16);
+        tvNomor.setTypeface(null, Typeface.BOLD);
+        tvNomor.setTextColor(Color.parseColor("#880E4F"));
+        tvNomor.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        tvInfoSkor = new TextView(this);
+        tvInfoSkor.setTextSize(16);
+        tvInfoSkor.setTypeface(null, Typeface.BOLD);
+        tvInfoSkor.setTextColor(Color.parseColor("#880E4F"));
+        tvInfoSkor.setGravity(Gravity.END);
+        tvInfoSkor.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        layoutInfo.addView(tvNomor);
+        layoutInfo.addView(tvInfoSkor);
+        layoutGame.addView(layoutInfo);
+
+        // Kartu Pertanyaan
         tvPertanyaan = new TextView(this);
-        tvPertanyaan.setTextColor(Color.WHITE);
-        tvPertanyaan.setTextSize(20f);
-        tvPertanyaan.setMinHeight(dp(90));
-        root.addView(tvPertanyaan, params(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 0, 0, dp(20)));
+        tvPertanyaan.setTextSize(19);
+        tvPertanyaan.setTextColor(Color.parseColor("#333333"));
+        tvPertanyaan.setGravity(Gravity.CENTER);
+        tvPertanyaan.setPadding(40, 60, 40, 60);
+        tvPertanyaan.setBackground(buatBackgroundBulat("#FFFFFF", "#F48FB1", 30));
 
+        LinearLayout.LayoutParams paramsSoal = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        paramsSoal.setMargins(0, 0, 0, 50);
+        tvPertanyaan.setLayoutParams(paramsSoal);
+        layoutGame.addView(tvPertanyaan);
+
+        // Membuat 4 Tombol Pilihan Ganda
         for (int i = 0; i < 4; i++) {
-            final int posisi = i;
-            Button btn = new Button(this);
-            btn.setAllCaps(false);
-            btn.setTextSize(15f);
-            btn.setTextColor(Color.WHITE);
-            btn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            btn.setPadding(dp(16), dp(14), dp(16), dp(14));
-            btn.setOnClickListener(new View.OnClickListener() {
+            final int indexBtn = i;
+            btnPilihan[i] = new Button(this);
+            btnPilihan[i].setTextSize(16);
+            btnPilihan[i].setAllCaps(false);
+            btnPilihan[i].setTextColor(Color.parseColor("#880E4F"));
+            btnPilihan[i].setBackground(buatBackgroundBulat("#FCE4EC", "#EC407A", 25));
+            btnPilihan[i].setPadding(20, 30, 20, 30);
+
+            LinearLayout.LayoutParams paramsBtn = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            paramsBtn.setMargins(0, 0, 0, 25);
+            btnPilihan[i].setLayoutParams(paramsBtn);
+
+            btnPilihan[i].setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    cekJawaban(posisi);
+                    cekJawaban(btnPilihan[indexBtn]);
                 }
             });
-            btnPilihan[i] = btn;
-            root.addView(btn, params(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 0, 0, dp(10)));
+
+            layoutGame.addView(btnPilihan[i]);
         }
+        layoutUtama.addView(layoutGame);
 
-        tvStatus = new TextView(this);
-        tvStatus.setTextColor(Color.parseColor("#E0E0E0"));
-        tvStatus.setTextSize(15f);
-        tvStatus.setMinHeight(dp(48));
-         root.addView(tvStatus, params(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, dp(12), 0, dp(12)));
+        // --- LAYOUT SELESAI ---
+        layoutSelesai = new LinearLayout(this);
+        layoutSelesai.setOrientation(LinearLayout.VERTICAL);
+        layoutSelesai.setGravity(Gravity.CENTER);
+        layoutSelesai.setVisibility(View.GONE);
+        layoutSelesai.setPadding(40, 80, 40, 40);
+        layoutSelesai.setBackground(buatBackgroundBulat("#FFFFFF", "#F48FB1", 30));
 
-        btnBerikutnya = new Button(this);
-        btnBerikutnya.setAllCaps(false);
-        btnBerikutnya.setTextSize(16f);
-        btnBerikutnya.setTextColor(Color.BLACK);
-        btnBerikutnya.setBackgroundColor(Color.parseColor("#03DAC5"));
-        btnBerikutnya.setOnClickListener(new View.OnClickListener() {
+        tvHasilAkhir = new TextView(this);
+        tvHasilAkhir.setTextSize(22);
+        tvHasilAkhir.setTypeface(null, Typeface.BOLD);
+        tvHasilAkhir.setTextColor(Color.parseColor("#C2185B"));
+        tvHasilAkhir.setGravity(Gravity.CENTER);
+        tvHasilAkhir.setPadding(0, 0, 0, 50);
+        layoutSelesai.addView(tvHasilAkhir);
+
+        btnRestart = new Button(this);
+        btnRestart.setText("Main Lagi");
+        btnRestart.setTextSize(18);
+        btnRestart.setAllCaps(false);
+        btnRestart.setTextColor(Color.WHITE);
+        btnRestart.setBackground(buatBackgroundBulat("#EC407A", "#C2185B", 30));
+        btnRestart.setPadding(60, 25, 60, 25);
+        btnRestart.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (indeksSoal >= daftarSoal.length) {
-                    mulaiUlang();
-                } else {
-                    tampilkanSoal();
-                }
+                mulaiUlang();
             }
         });
-        root.addView(btnBerikutnya, params(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0));
+        layoutSelesai.addView(btnRestart);
+         layoutUtama.addView(layoutSelesai);
 
-        setContentView(root);
+        // Tampilkan layar menggunakan layout programatik
+        setContentView(scrollView);
+
+        // Mulai soal pertama
         tampilkanSoal();
     }
 
     private void tampilkanSoal() {
-        sudahMenjawab = false;
-        SoalKuis soal = daftarSoal[indeksSoal];
+        if (indexSoal < soalList.length) {
+            sedangTransisi = false;
+            tvNomor.setText("Soal: " + (indexSoal + 1) + "/" + soalList.length);
+            tvInfoSkor.setText("Skor: " + skor);
+            tvPertanyaan.setText(soalList[indexSoal][0]);
 
-        tvInfo.setText("Soal " + (indeksSoal + 1) + " / " + daftarSoal.length + "   |   Skor: " + skor);
-        tvPertanyaan.setText(soal.pertanyaan);
-        tvStatus.setText("");
-
-        for (int i = 0; i < 4; i++) {
-            btnPilihan[i].setText(soal.pilihan[i]);
-            btnPilihan[i].setEnabled(true);
-            btnPilihan[i].setBackgroundColor(Color.parseColor("#2A2A2A"));
-            btnPilihan[i].setTextColor(Color.WHITE);
+            for (int i = 0; i < 4; i++) {
+                btnPilihan[i].setText(soalList[indexSoal][i + 1]);
+                btnPilihan[i].setBackground(buatBackgroundBulat("#FCE4EC", "#EC407A", 25));
+                btnPilihan[i].setTextColor(Color.parseColor("#880E4F"));
+            }
+        } else {
+            layoutGame.setVisibility(View.GONE);
+            layoutSelesai.setVisibility(View.VISIBLE);
+            int nilaiAkhir = (int) (((double) skor / soalList.length) * 100);
+            tvHasilAkhir.setText("Kuis Selesai!\n\nSkor Benar: " + skor + " dari " + soalList.length + "\nNilai Kamu: " + nilaiAkhir);
         }
-
-        btnBerikutnya.setText("Soal Berikutnya");
-        btnBerikutnya.setEnabled(false);
     }
 
-    private void cekJawaban(int pilihanUser) {
-        if (sudahMenjawab) return;
-        sudahMenjawab = true;
+    private void cekJawaban(Button tombolDipilih) {
+        if (sedangTransisi) return;
+        sedangTransisi = true;
 
-        SoalKuis soal = daftarSoal[indeksSoal];
-        for (Button btn : btnPilihan) {
-            btn.setEnabled(false);
-        }
+        String jawabanUser = tombolDipilih.getText().toString();
+        String jawabanBenar = soalList[indexSoal][5];
 
-        btnPilihan[soal.jawabanBenar].setBackgroundColor(Color.parseColor("#2E7D32"));
-
-        if (pilihanUser == soal.jawabanBenar) {
-            skor += 20;
-            tvStatus.setText("Benar! (+20 poin)");
-            tvStatus.setTextColor(Color.parseColor("#81C784"));
+        if (jawabanUser.equals(jawabanBenar)) {
+            skor++;
+            tombolDipilih.setBackground(buatBackgroundBulat("#C8E6C9", "#4CAF50", 25));
+            tombolDipilih.setTextColor(Color.parseColor("#1B5E20"));
+            Toast.makeText(this, "Benar! ✨", Toast.LENGTH_SHORT).show();
         } else {
-            btnPilihan[pilihanUser].setBackgroundColor(Color.parseColor("#C62828"));
-            tvStatus.setText("Kurang tepat. Jawaban benar: " + soal.pilihan[soal.jawabanBenar]);
-            tvStatus.setTextColor(Color.parseColor("#EF9A9A"));
+            tombolDipilih.setBackground(buatBackgroundBulat("#FFCDD2", "#F44336", 25));
+            tombolDipilih.setTextColor(Color.parseColor("#B71C1C"));
+            Toast.makeText(this, "Kurang tepat! Jawabannya: " + jawabanBenar, Toast.LENGTH_SHORT).show();
+
+            // Sorot jawaban yang benar
+            for (Button btn : btnPilihan) {
+                if (btn.getText().toString().equals(jawabanBenar)) {
+                    btn.setBackground(buatBackgroundBulat("#C8E6C9", "#4CAF50", 25));
+                    btn.setTextColor(Color.parseColor("#1B5E20"));
+                }
+            }
         }
 
-        indeksSoal++;
-        btnBerikutnya.setEnabled(true);
-        if (indeksSoal >= daftarSoal.length) {
-            btnBerikutnya.setText("Lihat Hasil Akhir");
-        } else if (indeksSoal == daftarSoal.length - 1) {
-            btnBerikutnya.setText("Soal Terakhir");
-        }
+        // Jeda 1.2 detik sebelum pindah ke soal berikutnya
+        new Handler().postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                indexSoal++;
+                tampilkanSoal();
+            }
+        }, 1200);
     }
 
     private void mulaiUlang() {
-        tvInfo.setText("Kuis Selesai");
-        tvPertanyaan.setText("Skor Akhir Kamu: " + skor + " dari " + (daftarSoal.length * 20));
-        tvStatus.setText("Tekan tombol di bawah untuk bermain lagi.");
-        tvStatus.setTextColor(Color.parseColor("#03DAC5"));
-
-        for (Button btn : btnPilihan) {
-            btn.setVisibility(View.GONE);
-        }
-
-        for (Button btn : btnPilihan) {
-            btn.setVisibility(View.VISIBLE);
-        }
-        // Sembunyikan tombol pilihan saat layar hasil akhir
-        for (Button btn : btnPilihan) {
-            btn.setVisibility(View.GONE);
-        }
-
-        btnBerikutnya.setText("Main Lagi");
-        btnBerikutnya.setEnabled(true);
-        indeksSoal = 0;
+        indexSoal = 0;
         skor = 0;
+        layoutSelesai.setVisibility(View.GONE);
+        layoutGame.setVisibility(View.VISIBLE);
+        tampilkanSoal();
     }
 
-    private int dp(int nilai) {
-        return Math.round(nilai * getResources().getDisplayMetrics().density);
-    }
-
-    private LinearLayout.LayoutParams params(int w, int h, int l, int t, int r, int b) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
-        lp.setMargins(l, t, r, b);
-        return lp;
+    // Helper untuk membuat sudut melengkung dan garis tepi tanpa file drawable XML
+    private GradientDrawable buatBackgroundBulat(String warnaIsi, String warnaGaris, float radius) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(Color.parseColor(warnaIsi));
+        gd.setCornerRadius(radius);
+        gd.setStroke(4, Color.parseColor(warnaGaris));
+        return gd;
      }
 }
