@@ -1,371 +1,380 @@
 package com.contoh.aplikasiku;
 
-// Sesuaikan dengan package proyek Anda
-
-import android.app.Activity;
-import android.content.Context;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.accessibility.AccessibilityManager;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
-import java.util.ArrayList;
-import java.util.Iterator;
+import androidx.appcompat.app.AppCompatActivity;
+
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-public class MainActivity extends Activity {
+public class MainActivity extends AppCompatActivity {
 
-    private OjolGameView gameView;
+    private static final int SAMPLE_RATE = 44100;
+    private final ExecutorService audioExecutor = Executors.newCachedThreadPool();
+    private final Random random = new Random();
+    private int hitCount = 0;
+    private TextView statusText;
+
+    private enum DrumType {
+        CRASH("CRASH", -0.75f, "#E53935"),
+        RIDE("RIDE", 0.75f, "#FB8C00"),
+        HIHAT("HI-HAT", -0.55f, "#FDD835"),
+        SNARE("SNARE", -0.15f, "#1E88E5"),
+        TOM1("TOM 1", -0.35f, "#43A047"),
+        TOM2("TOM 2", 0.35f, "#00ACC1"),
+        FLOOR_TOM("FLOOR TOM", 0.55f, "#8E24AA");
+
+        final String label;
+        final float pan; // -1.0 = kiri penuh, 0.0 = tengah, +1.0 = kanan penuh
+        final String hexColor;
+
+        DrumType(String label, float pan, String hexColor) {
+            this.label = label;
+            this.pan = pan;
+            this.hexColor = hexColor;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Membuat tampilan langsung dari View kustom tanpa XML
-        gameView = new OjolGameView(this);
-        setContentView(gameView);
-    }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (gameView != null) gameView.resume();
-    }
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.parseColor("#121212"));
+        root.setPadding(24, 32, 24, 24);
+        root.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        if (gameView != null) gameView.pause();
-    }
+        TextView titleText = new TextView(this);
+        titleText.setText("SYNTH DRUM SET");
+        titleText.setTextColor(Color.WHITE);
+        titleText.setTextSize(24f);
+        titleText.setGravity(Gravity.CENTER);
+        titleText.setPadding(0, 0, 0, 8);
+        root.addView(titleText);
 
-    // View Utama Game
-    class OjolGameView extends View {
-        private Paint paint = new Paint();
-        private Random random = new Random();
-        private Handler handler = new Handler(Looper.getMainLooper());
-        private boolean isRunning = false;
+        statusText = new TextView(this);
+        statusText.setText("Ketuk pad drum/simbal • Hits: 0");
+        statusText.setTextColor(Color.parseColor("#B0BEC5"));
+        statusText.setTextSize(14f);
+        statusText.setGravity(Gravity.CENTER);
+        statusText.setPadding(0, 0, 0, 20);
+        root.addView(statusText);
 
-        // Dimensi & Posisi
-        private int screenW, screenH;
-        private int laneCount = 3;
-        private int currentLane = 1; // 0: Kiri, 1: Tengah, 2: Kanan
-        private float playerY;
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(2);
+        grid.setRowCount(4);
+        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+        );
+        grid.setLayoutParams(gridParams);
 
-        // Status Game
-        private int score = 0;
-        private int lives = 3;
-        private boolean isGameOver = false;
-        private long lastSpawnTime = 0;
-        private float gameSpeed = 12f;
-
-        // Daftar Rintangan & Orderan
-        private ArrayList<GameObject> objects = new ArrayList<>();
-
-        // Audio Sintesis
-        private SynthAudio synth;
-
-        // Aksesibilitas / TalkBack
-        private AccessibilityManager accessibilityManager;
-
-        public OjolGameView(Context context) {
-            super(context);
-            synth = new SynthAudio();
-            accessibilityManager = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
-            
-            // Agar TalkBack fokus pada area game ini
-            setFocusable(true);
-            setContentDescription("Game Ojol. Ketuk sisi kiri untuk pindah ke kiri, ketuk sisi kanan untuk pindah ke kanan. Hindari lubang dan ambil orderan.");
-        }
-
-        @Override
-        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            super.onSizeChanged(w, h, oldw, oldh);
-            screenW = w;
-            screenH = h;
-            playerY = h - 250f;
-            announce("Game Ojol dimulai. Anda di jalur tengah.");
-        }
-
-        private Runnable gameLoop = new Runnable() {
-            @Override
-            public void run() {
-                if (isRunning) {
-                    update();
-                    invalidate(); // Gambar ulang layar
-                    handler.postDelayed(this, 16); // ~60 FPS
-                }
-            }
+        DrumType[] pads = {
+                DrumType.CRASH,
+                DrumType.RIDE,
+                DrumType.HIHAT,
+                DrumType.SNARE,
+                DrumType.TOM1,
+                DrumType.TOM2,
+                DrumType.FLOOR_TOM
         };
 
-        public void resume() {
-            isRunning = true;
-            handler.post(gameLoop);
+        for (int i = 0; i < pads.length; i++) {
+            DrumType drum = pads[i];
+            Button padButton = createPadButton(drum);
+
+            GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+            params.width = 0;
+            params.height = 0;
+            params.setMargins(12, 12, 12, 12);
+
+            if (i == pads.length - 1 && pads.length % 2 == 1) {
+                params.columnSpec = GridLayout.spec(0, 2, 1f);
+            } else {
+                int col = i % 2;
+                int row = i / 2;
+                params.columnSpec = GridLayout.spec(col, 1, 1f);
+                params.rowSpec = GridLayout.spec(row, 1, 1f);
+             }
+
+            padButton.setLayoutParams(params);
+            grid.addView(padButton);
         }
 
-        public void pause() {
-            isRunning = false;
-            handler.removeCallbacks(gameLoop);
-        }
+        root.addView(grid);
+        setContentView(root);
+    }
 
-        private void resetGame() {
-            score = 0;
-            lives = 3;
-            currentLane = 1;
-            isGameOver = false;
-            gameSpeed = 12f;
-            objects.clear();
-            synth.playTone(440, 150, 0.5f); // Nada mulai
-            announce("Game dimulai ulang. Anda di jalur tengah. Skor nol.");
-        }
+    private Button createPadButton(final DrumType drum) {
+        final Button btn = new Button(this);
+        String panDesc = drum.pan < 0 ? "L " + Math.round(Math.abs(drum.pan) * 100) + "%"
+                : drum.pan > 0 ? "R " + Math.round(drum.pan * 100) + "%" : "CENTER";
+        btn.setText(drum.label + "\n[" + panDesc + "]");
+        btn.setTextColor(Color.WHITE);
+        btn.setTextSize(16f);
+        btn.setAllCaps(false);
 
-        private void update() {
-            if (isGameOver) return;
+        final int baseColor = Color.parseColor(drum.hexColor);
+        final int pressedColor = Color.WHITE;
 
-            long now = System.currentTimeMillis();
-             if (now - lastSpawnTime > 1200) { // Munculkan objek setiap 1.2 detik
-                lastSpawnTime = now;
-                int lane = random.nextInt(laneCount);
-                // 60% kemungkinan Orderan (Hijau), 40% Rintangan/Lubang (Merah)
-                boolean isOrder = random.nextFloat() < 0.6f;
-                objects.add(new GameObject(lane, -100, isOrder));
-                
-                // Beri tahu pemain TalkBack jika ada rintangan di jalur yang sama
-                if (!isOrder && lane == currentLane) {
-                    announce("Awas lubang di depan!");
-                }
-            }
+        btn.setBackground(makeRoundedDrawable(baseColor, false));
 
-            float laneWidth = (float) screenW / laneCount;
-            RectF playerRect = new RectF(
-                    currentLane * laneWidth + 40,
-                    playerY,
-                    (currentLane + 1) * laneWidth - 40,
-                    playerY + 120
-            );
-
-            Iterator<GameObject> it = objects.iterator();
-            while (it.hasNext()) {
-                GameObject obj = it.next();
-                obj.y += gameSpeed;
-
-                RectF objRect = new RectF(
-                        obj.lane * laneWidth + 50,
-                        obj.y,
-                        (obj.lane + 1) * laneWidth - 50,
-                        obj.y + 80
-                );
-
-                // Cek Tabrakan
-                if (RectF.intersects(playerRect, objRect)) {
-                    if (obj.isOrder) {
-                        score += 10;
-                        gameSpeed += 0.2f; // Semakin cepat
-                        synth.playOrderSound();
-                        announce("Orderan masuk! Skor " + score);
-                    } else {
-                        lives--;
-                        synth.playCrashSound();
-                        if (lives <= 0) {
-                            isGameOver = true;
-                            announce("Game Over! Skor akhir Anda " + score + ". Ketuk layar untuk main lagi.");
-                        } else {
-                            announce("Aduh! Nabrak lubang. Sisa nyawa " + lives);
-                        }
-                    }
-                    it.remove();
-                    continue;
-                }
-
-                // Hapus jika keluar layar
-                if (obj.y > screenH) {
-                    it.remove();
-                }
-            }
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            if (screenW == 0) return;
-
-            // Background Aspal
-            canvas.drawColor(Color.parseColor("#333333"));
-
-            // Gambar Garis Jalur
-            paint.setColor(Color.WHITE);
-            paint.setStrokeWidth(8f);
-            float laneWidth = (float) screenW / laneCount;
-            for (int i = 1; i < laneCount; i++) {
-                float x = i * laneWidth;
-                canvas.drawLine(x, 0, x, screenH, paint);
-            }
-
-            // Gambar Objek (Orderan / Rintangan)
-            for (GameObject obj : objects) {
-                if (obj.isOrder) {
-                    paint.setColor(Color.parseColor("#00AA13")); // Hijau Ojol
-                } else {
-                    paint.setColor(Color.parseColor("#E53935")); // Merah Rintangan
-                }
-                RectF r = new RectF(
-                        obj.lane * laneWidth + 50,
-                        obj.y,
-                        (obj.lane + 1) * laneWidth - 50,
-                        obj.y + 80
-                );
-                canvas.drawRoundRect(r, 20, 20, paint);
-            }
-
-            // Gambar Motor Ojol (Pemain)
-            paint.setColor(Color.parseColor("#00E676"));
-            RectF playerRect = new RectF(
-                    currentLane * laneWidth + 40,
-                    playerY,
-                    (currentLane + 1) * laneWidth - 40,
-                    playerY + 120
-            );
-            canvas.drawRoundRect(playerRect, 30, 30, paint);
-
-            // Gambar Helm  (Detail kecil)
-            paint.setColor(Color.BLACK);
-            canvas.drawCircle(playerRect.centerX(), playerRect.centerY() - 10, 25, paint);
-
-            // Gambar Teks Skor & Nyawa
-            paint.setColor(Color.WHITE);
-            paint.setTextSize(55f);
-            paint.setFakeBoldText(true);
-            canvas.drawText("Skor: " + score, 40, 90, paint);
-            canvas.drawText("Nyawa: " + lives, screenW - 280, 90, paint);
-
-            // Tampilan Game Over
-            if (isGameOver) {
-                paint.setColor(Color.argb(180, 0, 0, 0));
-                canvas.drawRect(0, 0, screenW, screenH, paint);
-
-                paint.setColor(Color.WHITE);
-                paint.setTextAlign(Paint.Align.CENTER);
-                paint.setTextSize(80f);
-                canvas.drawText("GAME OVER", screenW / 2f, screenH / 2f - 40, paint);
-                paint.setTextSize(45f);
-                canvas.drawText("Skor: " + score, screenW / 2f, screenH / 2f + 40, paint);
-                canvas.drawText("Ketuk untuk ulang", screenW / 2f, screenH / 2f + 120, paint);
-                paint.setTextAlign(Paint.Align.LEFT);
-            }
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent event) {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                if (isGameOver) {
-                    resetGame();
+        btn.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                    btn.setBackground(makeRoundedDrawable(pressedColor, true));
+                    btn.setTextColor(Color.BLACK);
+                    hitCount++;
+                    statusText.setText("Last: " + drum.label + " • Hits: " + hitCount);
+                    triggerSynthDrum(drum);
+                    return true;
+                } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                    btn.setBackground(makeRoundedDrawable(baseColor, false));
+                    btn.setTextColor(Color.WHITE);
                     return true;
                 }
-
-                // Cek ketukan kiri atau kanan layar
-                if (event.getX() < screenW / 2f) {
-                    if (currentLane > 0) {
-                        currentLane--;
-                        synth.playTone(300, 50, 0.3f); // Suara geser kiri
-                        announce(getLaneName(currentLane));
-                    }
-                } else {
-                    if (currentLane < laneCount - 1) {
-                        currentLane++;
-                        synth.playTone(380, 50, 0.3f); // Suara geser kanan
-                        announce(getLaneName(currentLane));
-                    }
-                }
-                return true;
+                return false;
             }
-            return super.onTouchEvent(event);
-        }
+        });
 
-        private String getLaneName(int lane) {
-            if (lane == 0) return "Jalur kiri";
-            if (lane == 1) return "Jalur tengah";
-            return "Jalur kanan";
-        }
+        return btn;
+    }
 
-        // Mengirim pesan suara ke TalkBack
-        private void announce(String text) {
-            if (accessibilityManager != null && accessibilityManager.isEnabled()) {
-                announceForAccessibility(text);
+    private GradientDrawable makeRoundedDrawable(int color, boolean pressed) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(color);
+        gd.setCornerRadius(28f);
+        gd.setStroke(pressed ? 8 : 3, Color.parseColor("#33FFFFFF"));
+        return gd;
+    }
+
+    private void triggerSynthDrum(final DrumType drum) {
+        audioExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                float[] monoSamples = synthesize(drum);
+                short[] stereoPcm = applyPanAndToPcm16(monoSamples, drum.pan);
+                playStereoPcm(stereoPcm);
             }
+        });
+    }
+
+    private float[] synthesize(DrumType drum) {
+        switch (drum) {
+            case SNARE:
+                return synthSnare();
+            case TOM1:
+                return synthTom(155f, 68f, 0.34f);
+            case TOM2:
+                return synthTom(115f, 52f, 0.40f);
+            case FLOOR_TOM:
+                return synthTom(85f, 38f, 0.52f);
+            case HIHAT:
+                return synthHiHat();
+            case CRASH:
+                return synthCymbal(1.45f, 0.55f, true);
+            case RIDE:
+                return synthCymbal(1.10f, 0.35f, false);
+            default:
+                return new float[1];
         }
     }
 
-    // Class Objek Game
-    static class GameObject {
-        int lane;
-        float y;
-        boolean isOrder;
+    // Snare: Pitch-swept sine body + filtered white noise wire buzz
+    private float[] synthSnare() {
+        float duration = 0.28f;
+        int length = (int) (SAMPLE_RATE * duration);
+        float[] out = new float[length];
+        double phase = 0.0;
+        float lpNoise = 0f;
 
-        GameObject(int lane, float y, boolean isOrder) {
-            this.lane = lane;
-            this.y = y;
-            this.isOrder = isOrder;
+        for (int i = 0; i < length; i++) {
+            float t = i / (float) SAMPLE_RATE;
+            float freq = 190f * (float) Math.exp(-t * 24f) + 95f;
+            phase += (2.0 * Math.PI * freq) / SAMPLE_RATE;
+
+            float bodyEnv = (float) Math.exp(-t * 22f);
+            float body = (float) Math.sin(phase) * bodyEnv * 0.65f;
+
+            float white = random.nextFloat() * 2f - 1f;
+            // High-pass-ish feel by subtracting gentle lowpass
+            lpNoise = lpNoise + 0.18f * (white - lpNoise);
+            float highNoise = white - lpNoise;
+            float noiseEnv = (float) Math.exp(-t * 14f);
+            float snareWire = highNoise * noiseEnv * 0.75f;
+
+             out[i] = clamp(body + snareWire);
         }
+        return out;
     }
 
-    // Class Audio Sintesis menggunakan AudioTrack (Tanpa File MP3/WAV)
-    static class SynthAudio {
-        private final int sampleRate = 44100;
+    // Tom 1 / Tom 2 / Floor Tom: Pitch drop sine + subtle harmonic punch
+    private float[] synthTom(float startFreq, float endFreq, float duration) {
+        int length = (int) (SAMPLE_RATE * duration);
+        float[] out = new float[length];
+        double phase = 0.0;
+        double overtonePhase = 0.0;
 
-        public void playTone(final double freqHz, final int durationMs, final float volume) {
-            new Thread(() -> {
-                int numSamples = (durationMs * sampleRate) / 1000;
-                short[] buffer = new short[numSamples];
-                for (int i = 0; i < numSamples; i++) {
-                    double angle = 2.0 * Math.PI * i / (sampleRate / freqHz);
-                    buffer[i] = (short) (Math.sin(angle) * Short.MAX_VALUE * volume);
-                }
+        for (int i = 0; i < length; i++) {
+            float t = i / (float) SAMPLE_RATE;
+            float progress = t / duration;
+            float freq = endFreq + (startFreq - endFreq) * (float) Math.pow(1.0 - progress, 2.4);
 
-                AudioTrack track = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_GAME)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build())
-                        .setAudioFormat(new AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                 .setSampleRate(sampleRate)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                .build())
-                        .setBufferSizeInBytes(buffer.length * 2)
-                        .build();
+            phase += (2.0 * Math.PI * freq) / SAMPLE_RATE;
+            overtonePhase += (2.0 * Math.PI * freq * 1.5) / SAMPLE_RATE;
 
-                track.write(buffer, 0, buffer.length);
-                track.play();
-                try {
-                    Thread.sleep(durationMs + 50);
-                } catch (InterruptedException ignored) {}
-                track.release();
-            }).start();
+            float env = (float) Math.exp(-t * (6.5f / duration));
+            float clickEnv = (float) Math.exp(-t * 85f);
+
+            float fundamental = (float) Math.sin(phase) * env * 0.85f;
+            float overtone = (float) Math.sin(overtonePhase) * env * 0.15f;
+            float attackClick = (random.nextFloat() * 2f - 1f) * clickEnv * 0.25f;
+
+            out[i] = clamp(fundamental + overtone + attackClick);
         }
+        return out;
+    }
 
-        // Suara Orderan (Nada ceria naik)
-        public void playOrderSound() {
-            new Thread(() -> {
-                playTone(587.33, 80, 0.4f); // D5
-                try { Thread.sleep(80); } catch (InterruptedException ignored) {}
-                playTone(880.00, 150, 0.5f); // A5
-            }).start();
-        }
+    // Hi-Hat: Crisp metallic noise + high-frequency ring
+    private float[] synthHiHat() {
+        float duration = 0.11f;
+        int length = (int) (SAMPLE_RATE * duration);
+        float[] out = new float[length];
+        float prevNoise = 0f;
+        double ringPhase1 = 0.0;
+        double ringPhase2 = 0.0;
 
-        // Suara Nabrak (Nada rendah turun/kasar)
-        public void playCrashSound() {
-            new Thread(() -> {
-                playTone(150.0, 200, 0.7f);
-                try { Thread.sleep(100); } catch (InterruptedException ignored) {}
-                playTone(90.0, 250, 0.7f);
-            }).start();
+        for (int i = 0; i < length; i++) {
+            float t = i / (float) SAMPLE_RATE;
+            float env = (float) Math.exp(-t * 36f);
+
+            float white = random.nextFloat() * 2f - 1f;
+            float hpNoise = white - prevNoise;
+            prevNoise = white;
+
+            ringPhase1 += (2.0 * Math.PI * 6400.0) / SAMPLE_RATE;
+            ringPhase2 += (2.0 * Math.PI * 9150.0) / SAMPLE_RATE;
+            float metallic = (float) (Math.sin(ringPhase1) * 0.5 + Math.sin(ringPhase2) * 0.5) * 0.22f;
+
+            out[i] = clamp((hpNoise * 0.65f + metallic) * env);
         }
+        return out;
+    }
+
+    // Crash & Ride Cymbal: Inharmonic metallic partials + shimmering noise wash
+    private float[] synthCymbal(float duration, float decayRate, boolean isCrash) {
+        int length = (int) (SAMPLE_RATE * duration);
+        float[] out = new float[length];
+
+        float[] ratios = isCrash
+                ? new float[]{1.0f, 1.34f, 1.71f, 2.29f, 3.17f, 4.43f}
+                : new float[]{1.0f, 1.48f, 2.04f, 2.86f, 3.92f};
+        float baseFreq = isCrash ? 520f : 740f;
+        double[] phases = new double[ratios.length];
+
+        float lp = 0f;
+        for (int i = 0; i < length; i++) {
+            float t = i / (float) SAMPLE_RATE;
+            float env = (float) Math.exp(-t * decayRate);
+            float attack = Math.min(1f, t / 0.004f);
+
+            float metalSum = 0f;
+            for (int r = 0; r < ratios.length; r++) {
+                phases[r] += (2.0 * Math.PI * baseFreq * ratios[r]) / SAMPLE_RATE;
+                metalSum += (float) Math.sin(phases[r]);
+            }
+            metalSum /= ratios.length;
+
+            float white = random.nextFloat() * 2f - 1f;
+            lp = lp + 0.12f * (white - lp);
+            float shimmer = white - lp;
+
+            float mix = isCrash
+                    ? (metalSum * 0.45f + shimmer * 0.65f)
+                    : (metalSum * 0.65f + shimmer * 0.30f);
+
+            out[i] = clamp(mix * env * attack * 0.75f);
+        }
+        return out;
+    }
+
+    // Constant-power stereo panning (-1.0 kiri .. +1.0 kanan) -> interleaved L, R PCM 16-bit
+    private short[] applyPanAndToPcm16(float[] mono, float pan) {
+        float clampedPan = Math.max(-1f, Math.min(1f, pan));
+        double angle = (clampedPan + 1.0) * (Math.PI / 4.0);
+        float leftGain = (float) Math.cos(angle);
+        float rightGain = (float) Math.sin(angle);
+
+        short[] stereo = new  short[mono.length * 2];
+        for (int i = 0; i < mono.length; i++) {
+            float s = mono[i];
+            short lSample = (short) (clamp(s * leftGain) * Short.MAX_VALUE);
+            short rSample = (short) (clamp(s * rightGain) * Short.MAX_VALUE);
+            stereo[i * 2] = lSample;
+            stereo[i * 2 + 1] = rSample;
+        }
+        return stereo;
+    }
+
+    private void playStereoPcm(final short[] stereoPcm) {
+        int byteSize = stereoPcm.length * 2;
+        AudioTrack track = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .build())
+                .setBufferSizeInBytes(Math.max(byteSize, AudioTrack.getMinBufferSize(
+                        SAMPLE_RATE,
+                        AudioFormat.CHANNEL_OUT_STEREO,
+                        AudioFormat.ENCODING_PCM_16BIT
+                )))
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build();
+
+        track.write(stereoPcm, 0, stereoPcm.length);
+        track.play();
+
+        long durationMs = (stereoPcm.length / 2L) * 1000L / SAMPLE_RATE + 60L;
+        try {
+            Thread.sleep(durationMs);
+        } catch (InterruptedException ignored) {
+        }
+        track.stop();
+        track.release();
+    }
+
+    private float clamp(float val) {
+        return Math.max(-1f, Math.min(1f, val));
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        audioExecutor.shutdownNow();
      }
 }
